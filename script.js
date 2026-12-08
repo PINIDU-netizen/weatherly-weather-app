@@ -1,234 +1,118 @@
 
 
-// ======================================
-// SKYCAST WEATHER APP
-// ======================================
+//
+const API_KEY = "YOUR_API_KEY";
 
-// Add your NEW OpenWeather API Key here
-const API_KEY = "b00517881fb216693becca6b6b5b8366";
+const searchInput = document.getElementById("city-input");
+const searchBtn = document.getElementById("search-btn");
 
-const cityInput = document.getElementById("cityInput");
-const searchBtn = document.getElementById("searchBtn");
-const message = document.getElementById("message");
+async function getWeather(city) {
+    try {
+        const response = await fetch(
+            `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${API_KEY}&units=metric`
+        );
 
-// ======================================
-// SEARCH BUTTON
-// ======================================
+        if (!response.ok) throw new Error("City not found");
 
-searchBtn.addEventListener("click", () => {
-    const city = cityInput.value.trim();
+        const data = await response.json();
 
-    if (!city) {
-        message.textContent = "Please enter a city name!";
-        return;
+        document.getElementById("city-name").textContent = data.name;
+        document.getElementById("temperature").textContent =
+            `${Math.round(data.main.temp)}°C`;
+        document.getElementById("description").textContent =
+            data.weather[0].description;
+        document.getElementById("humidity").textContent =
+            `${data.main.humidity}%`;
+        document.getElementById("wind").textContent =
+            `${data.wind.speed} m/s`;
+
+        document.getElementById("weather-icon").src =
+            `https://openweathermap.org/img/wn/${data.weather[0].icon}@2x.png`;
+
+        document.getElementById("date").textContent =
+            new Date().toDateString();
+
+        changeWeatherBackground(data.weather[0].main);
+        getForecast(data.coord.lat, data.coord.lon);
+
+    } catch (error) {
+        alert("City not found. Please try again!");
     }
+}
 
-    getWeather(city);
-});
+async function getForecast(lat, lon) {
+    try {
+        const response = await fetch(
+            `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`
+        );
 
-// Search using Enter key
-cityInput.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-        searchBtn.click();
+        if (!response.ok) throw new Error("Forecast unavailable");
+
+        const data = await response.json();
+        const container = document.getElementById("forecast");
+        container.innerHTML = "";
+
+        const days = data.list.filter(item =>
+            item.dt_txt.includes("12:00:00")
+        ).slice(0, 5);
+
+        days.forEach(day => {
+            const card = document.createElement("div");
+            card.className = "forecast-card";
+
+            card.innerHTML = `
+                <h3>${new Date(day.dt * 1000).toLocaleDateString("en-US", {
+                    weekday: "short"
+                })}</h3>
+                <img src="https://openweathermap.org/img/wn/${day.weather[0].icon}.png">
+                <p>${Math.round(day.main.temp)}°C</p>
+                <p>${day.weather[0].main}</p>
+            `;
+
+            container.appendChild(card);
+        });
+    } catch (error) {
+        console.error(error);
     }
-});
+}
 
-// ======================================
-// CHANGE BACKGROUND BASED ON WEATHER
-// ======================================
-
-function changeWeatherBackground(condition) {
-
-    const weatherCondition = condition.toLowerCase();
-
+function changeWeatherBackground(weather) {
     document.body.classList.remove(
-        "weather-clear",
-        "weather-clouds",
-        "weather-rain",
-        "weather-storm",
-        "weather-snow",
-        "weather-default"
+        "weather-clear", "weather-clouds", "weather-rain",
+        "weather-storm", "weather-snow", "weather-default"
     );
 
-    if (weatherCondition === "clear") {
+    const condition = weather.toLowerCase();
+
+    if (condition.includes("clear")) {
         document.body.classList.add("weather-clear");
-    }
-    else if (weatherCondition === "clouds") {
+    } else if (condition.includes("cloud")) {
         document.body.classList.add("weather-clouds");
-    }
-    else if (
-        weatherCondition === "rain" ||
-        weatherCondition === "drizzle"
-    ) {
+    } else if (condition.includes("rain") || condition.includes("drizzle")) {
         document.body.classList.add("weather-rain");
-    }
-    else if (weatherCondition === "thunderstorm") {
+    } else if (condition.includes("thunder")) {
         document.body.classList.add("weather-storm");
-    }
-    else if (weatherCondition === "snow") {
+    } else if (condition.includes("snow")) {
         document.body.classList.add("weather-snow");
-    }
-    else {
+    } else {
         document.body.classList.add("weather-default");
     }
 }
 
-// ======================================
-// GET CURRENT WEATHER
-// ======================================
+searchBtn.addEventListener("click", () => {
+    const city = searchInput.value.trim();
+    if (city) getWeather(city);
+});
 
-async function getWeather(city) {
-
-    message.textContent = "Loading...";
-    searchBtn.disabled = true;
-
-    try {
-
-        const url =
-            `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${API_KEY}&units=metric`;
-
-        const response = await fetch(url);
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.message || "City not found!");
-        }
-
-        // City name
-        document.getElementById("cityName").textContent =
-            `${data.name}, ${data.sys.country}`;
-
-        // Temperature
-        document.getElementById("temperature").textContent =
-            `${Math.round(data.main.temp)}°C`;
-
-        // Weather description
-        document.getElementById("description").textContent =
-            data.weather[0].description;
-
-        // Humidity
-        document.getElementById("humidity").textContent =
-            `${data.main.humidity}%`;
-
-        // Wind speed
-        document.getElementById("wind").textContent =
-            `${data.wind.speed} m/s`;
-
-        // Date
-        document.getElementById("date").textContent =
-            new Date().toDateString();
-
-        // Weather icon
-        const icon = data.weather[0].icon;
-
-        document.getElementById("weatherIcon").src =
-            `https://openweathermap.org/img/wn/${icon}@2x.png`;
-
-        // Dynamic background
-        changeWeatherBackground(data.weather[0].main);
-
-        // Load 5 day forecast
-        await getForecast(data.coord.lat, data.coord.lon);
-
-        message.textContent = "";
-
+searchInput.addEventListener("keypress", event => {
+    if (event.key === "Enter") {
+        const city = searchInput.value.trim();
+        if (city) getWeather(city);
     }
-    catch (error) {
+});
 
-        message.textContent = error.message;
-
-    }
-    finally {
-
-        searchBtn.disabled = false;
-
-    }
-}
-
+getWeather("Colombo");
+ ======================================
+// SKYCAST WEATHER APP
 // ======================================
-// GET 5 DAY FORECAST
-// ======================================
-
-async function getForecast(lat, lon) {
-
-    const url =
-        `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`;
-
-    const response = await fetch(url);
-    const data = await response.json();
-
-    if (!response.ok) {
-        throw new Error(data.message || "Forecast unavailable");
-    }
-
-    const daily = {};
-
-    // Group forecasts by date
-    data.list.forEach(item => {
-
-        const date = item.dt_txt.split(" ")[0];
-
-        if (!daily[date]) {
-            daily[date] = [];
-        }
-
-        daily[date].push(item);
-
-    });
-
-    const days = Object.values(daily).slice(0, 5);
-
-    const forecast = document.getElementById("forecast");
-
-    forecast.innerHTML = "";
-
-    // Create forecast cards
-    days.forEach(day => {
-
-        // Select forecast closest to noon
-        const selected = day.reduce((best, item) => {
-
-            const hour = Number(item.dt_txt.slice(11, 13));
-            const bestHour = Number(best.dt_txt.slice(11, 13));
-
-            return Math.abs(hour - 12) < Math.abs(bestHour - 12)
-                ? item
-                : best;
-
-        });
-
-        const date = new Date(selected.dt * 1000);
-
-        const dayName = date.toLocaleDateString("en-US", {
-            weekday: "short"
-        });
-
-        const icon = selected.weather[0].icon;
-
-        const temp = Math.round(selected.main.temp);
-
-        const description = selected.weather[0].description;
-
-        const card = document.createElement("div");
-        card.className = "forecast-card";
-
-        const dayText = document.createElement("p");
-        dayText.textContent = dayName;
-
-        const img = document.createElement("img");
-        img.src = `https://openweathermap.org/img/wn/${icon}.png`;
-        img.alt = description;
-
-        const tempText = document.createElement("h3");
-        tempText.textContent = `${temp}°C`;
-
-        const descText = document.createElement("p");
-        descText.textContent = description;
-
-        card.append(dayText, img, tempText, descText);
-
-        forecast.appendChild(card);
-
-    });
-
-}
+       
